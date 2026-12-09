@@ -21,6 +21,7 @@
   const number = new Intl.NumberFormat("en-IN");
   const colors = ["#6e9a77", "#e7a36f", "#9b8ddd", "#76adb5", "#c5bd82"];
   let plan = null;
+  let staticHost = false;
   let runToken = 0;
 
   const dayString = (date) => {
@@ -375,20 +376,31 @@
         ? JSON.parse(JSON.stringify(suppliedPlan))
         : planHasManualEdits ? JSON.parse(JSON.stringify(plan)) : null;
       try {
-        const response = await fetch("api/plan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...input, previousPlan })
-        });
-        if (response.status === 404) {
+        if (staticHost) {
           result = {
             mode: "local",
             message: "The AI backend is unavailable on this static site. Showing an event-specific starter plan instead."
           };
         } else {
-          const body = await response.json();
-          if (!response.ok) throw new Error(body.error || `Planning service returned HTTP ${response.status}.`);
-          result = body;
+          const response = await fetch("api/plan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...input, previousPlan })
+          });
+          const isStaticHostResponse = [404, 405].includes(response.status)
+            && !(response.headers.get("content-type") || "").includes("application/json");
+          if (isStaticHostResponse) {
+            await response.body?.cancel();
+            staticHost = true;
+            result = {
+              mode: "local",
+              message: "The AI backend is unavailable on this static site. Showing an event-specific starter plan instead."
+            };
+          } else {
+            const body = await response.json();
+            if (!response.ok) throw new Error(body.error || `Planning service returned HTTP ${response.status}.`);
+            result = body;
+          }
         }
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
@@ -1006,6 +1018,7 @@
     .then(async (response) => {
       if (response.status === 404) {
         await response.body?.cancel();
+        staticHost = true;
         return { available: false };
       }
       if (!response.ok) throw new Error(`AI status endpoint returned HTTP ${response.status}.`);
