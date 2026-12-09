@@ -31,13 +31,15 @@ Treat the entered budget as an explicit constraint. Validate event type, ISO dat
 
 Validate that each allocation is a non-negative integer and calculate the total using safe integer arithmetic. Require an exact allocation total for an approved AI plan; if the draft is unbalanced, send actionable arithmetic feedback to the planner for correction. If it remains unbalanced, return the actual plan and mark it unapproved instead of disguising the failure. Keep the user's manually edited budget visible and explain any remaining or excess amount.
 
-Add focused tests for invalid input, malformed model output, over/under budget, and exact-budget success. Avoid tests that only restate constants or duplicate implementation details.
+Require AI-reviewed schedule points to use same-day 24-hour start/end ranges. Check intervals deterministically for invalid ranges and overlaps, pass those findings to Devil's Advocate, and do not allow the model to approve a conflicting schedule. Treat imported and prior-plan data as untrusted, including MCP tool inputs.
+
+Add focused tests for invalid input, malformed model output, over/under budget, exact-budget success, and overlapping schedule intervals. Avoid tests that only restate constants or duplicate implementation details.
 ```
 
 ## 4. Implement the three-agent workflow and MCP tools
 
 ```text
-Implement three clearly separated agents: Mastermind decomposes the brief into planning steps and risk checks; Workhorse creates or revises the schedule, budget, and checklist; Devil's Advocate independently reviews feasibility, timing conflicts, risks, and budget arithmetic. The reviewer must return a decision, issues, requested changes, and a concise risk summary.
+Implement three clearly separated agents: Mastermind decomposes the brief into planning steps and risk checks; Workhorse creates or revises the schedule, budget, and checklist; Devil's Advocate independently reviews feasibility, timing conflicts, risks, and budget arithmetic. Require Workhorse to return same-day 24-hour intervals for schedule items, and give Devil's Advocate deterministic server-side checks as well as model-generated feedback. The reviewer must return a decision, issues, requested changes, and a concise risk summary.
 
 Orchestrate the agents as a bounded workflow: Mastermind runs first, Workhorse drafts, Devil's Advocate reviews, and reviewer feedback can return to Workhorse for at most two revisions. Validate every structured result before passing it on. Preserve the plan and return an explicit unapproved result if the review still finds problems; do not loop indefinitely or report success after an error.
 
@@ -97,7 +99,7 @@ Validate by keyboard-only interaction and inspect the rendered page at narrow an
 ```text
 Review the server for accidental file disclosure, unsafe input handling, secret leakage, and unintended network exposure. Serve only the public app document and explicitly required assets; requests for `.env`, source files, package metadata, and arbitrary paths must return 404. Keep the listener bound to loopback by default.
 
-Restrict MCP requests to localhost by checking both the request Host and the actual socket peer address; do not trust a Host header alone. Set appropriate content type, `X-Content-Type-Options`, and a restrictive Content Security Policy compatible with the current app. Bound JSON request sizes, reject invalid methods and inputs, and avoid returning credentials or unnecessary internal details in errors.
+Restrict API and MCP requests to localhost by checking the request Host, actual socket peer address, and browser Origin when present; do not trust a Host header alone. Set appropriate content type, `X-Content-Type-Options`, and a restrictive Content Security Policy compatible with the current app. Bound JSON request sizes, reject invalid methods and inputs, and avoid returning credentials or unnecessary internal details in errors.
 
 Add regression tests for protected paths, local MCP Host rejection, and security headers. Do not make the service publicly reachable or claim public deployment is safe without HTTPS, authentication, and a separately reviewed network configuration.
 ```
@@ -105,9 +107,9 @@ Add regression tests for protected paths, local MCP Host rejection, and security
 ## 11. Raise code quality, efficiency, and testability
 
 ```text
-Review the implementation against code quality, security, efficiency, testing, accessibility, and problem-statement alignment. First inspect the relevant code and tests, then fix only confirmed issues in scope. Prefer clear functions, existing helpers, explicit types/validation, and bounded agent retries over broad refactors or new dependencies.
+Review the implementation against code quality, security, efficiency, testing, accessibility, and problem-statement alignment. First inspect the relevant code and tests, then fix only confirmed issues in scope. Prefer clear functions, existing helpers, isolated domain validation, explicit types/validation, and bounded agent retries over broad refactors or new dependencies.
 
-Keep model calls and event data server-side, bound timeouts and input/output sizes, and avoid unnecessary duplicate model requests. Ensure errors are visible and do not leave buttons stuck in a loading state. Add a few focused regression tests for new behavior and use a mock model endpoint; retain tests that verify end-to-end agent feedback and MCP tools.
+Keep model calls and event data server-side, bound timeouts and input/output sizes, and reject concurrent workflows with a clear retryable response if they could overload the configured local model. Validate MCP prior-plan inputs before including them in a model request. Ensure errors are visible and do not leave buttons stuck in a loading state. Add focused regression tests using a mock model endpoint; retain tests that verify agent feedback, overlap rejection, concurrency handling, and MCP tools.
 
 Run the narrowest relevant test, syntax, and lint/type checks available in the repository. Report the exact commands and results, distinguish automated checks from manual browser checks, and call out any evaluation criterion that remains unverified rather than claiming perfect coverage.
 ```

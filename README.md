@@ -16,12 +16,14 @@ Gatherwell uses a three-agent workflow rather than treating one model response a
 2. **Workhorse** uses those steps to draft a schedule, an itemized budget, and an actionable checklist.
 3. **Devil’s Advocate** reviews feasibility, timing, risks, and whether allocations add up to the total budget. If the draft needs work, its feedback is sent to Workhorse for up to two revisions.
 
-The server validates model output before returning it. The user can then edit schedule points, budget amounts, notes, and checklist items directly. Manual changes and imported plans are marked as unreviewed; an AI refinement request includes the current plan as context and runs it through the review workflow again.
+The server validates model output before returning it. AI-reviewed schedule points use same-day 24-hour start/end ranges, which the server checks for overlaps before accepting the review. Budget totals are checked using safe integer arithmetic. The user can then edit schedule points, budget amounts, notes, and checklist items directly. Manual changes and imported plans are marked as unreviewed; an AI refinement request includes the current plan as context and runs it through the review workflow again.
 
 ## How the solution works
 
-- The browser collects event type, date, total budget, guest count, and optional planning notes. It displays the generated plan in editable Schedule, Budget, and Checklist sections.
-- The Node.js server validates requests and coordinates the agents through `/api/plan`. It sends model requests from the server, keeping hosted-provider keys out of browser code.
+- The frontend separates page markup, styles, and interactions into `index.html`, `styles.css`, and `app.js`. It collects event type, date, total budget, guest count, and optional planning notes, then displays the plan in editable Schedule, Budget, and Checklist sections.
+- The Node.js server coordinates agents through `/api/plan`; shared input, plan, budget, and schedule checks live in the separate `planning-validation.mjs` module. Model requests stay server-side, keeping hosted-provider keys out of browser code.
+- Incoming requests are size-limited, and model-provider responses are streamed with a 1 MB cap to bound memory use.
+- Static files use ETag revalidation so unchanged assets can return `304 Not Modified`; `HEAD` requests return headers without opening a file stream.
 - The model adapter uses an OpenAI-compatible chat-completions API, allowing a compatible hosted provider or a local Ollama model to be selected through `.env`.
 - Without a configured model, Gatherwell shows a clearly labeled event-specific starter draft; it does not present that draft as AI-generated or reviewed.
 - Plans can be imported from and exported to `.txt` files. The app does not save plans to a server; export a plan if you need to keep it beyond the current page session.
@@ -31,9 +33,10 @@ The server validates model output before returning it. The user can then edit sc
 
 - The budget is in Indian rupees (INR), and budget and guest-count inputs are positive whole numbers. The selected event date and event type come from the user.
 - Model-generated schedules, allocations, vendor notes, and risk checks are planning suggestions—not live quotes, bookings, legal advice, or confirmation of venue availability. Users should verify them with vendors and local authorities.
+- AI-reviewed schedule times must use same-day 24-hour ranges such as `09:00-09:30`; overnight ranges are not supported. The server detects overlapping ranges and sends them back for correction, but a model that cannot produce valid intervals may return a plan marked unapproved.
 - The configured model must support the OpenAI-compatible chat-completions format and return structured JSON. Output validation and agent review reduce errors but do not guarantee that a plan is correct.
 - Event plans are not persisted by the server. Export them to retain a copy; the light/dark theme preference is stored in the browser.
-- The server binds to loopback by default. This is a local-use project; public hosting requires additional authentication, HTTPS, and network protections.
+- The server binds to loopback by default and processes one AI workflow at a time to avoid overlapping model work; concurrent requests receive a retryable busy response. This is a local-use project; public hosting requires additional authentication, HTTPS, and network protections.
 
 ## Run locally
 
@@ -96,8 +99,8 @@ Connect an MCP-compatible client to that URL. It exposes three tools:
 - `workhorse` — drafts or revises the schedule, budget, and checklist.
 - `devils_advocate` — checks the proposed plan and returns approval, issues, and requested changes.
 
-All three tools use the provider configured in `.env`. The server binds to loopback and accepts MCP requests only for localhost; do not expose it directly to the internet. A remote deployment needs authentication and HTTPS in front of the MCP endpoint.
+All three tools use the provider configured in `.env`. The server binds to loopback and accepts API/MCP requests only from a local peer and, when present, a matching loopback origin; do not expose it directly to the internet.
 
 ## Hosting
 
-The server intentionally binds to `127.0.0.1` and is ready for local use. Remote hosting is not enabled by default: it needs an explicit network binding plus HTTPS, authentication, and MCP host/origin restrictions in front of the service. Never expose the unauthenticated MCP endpoint or put an API key in frontend code.
+The server intentionally binds to `127.0.0.1` and is ready for local use. Remote hosting is not enabled by default: it needs an explicit network binding, HTTPS, authentication, and an app-level trusted-origin policy designed for the deployment. The current loopback-origin check will reject remote browser origins; do not work around it by exposing the unauthenticated MCP endpoint. Never put an API key in frontend code.
