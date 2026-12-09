@@ -375,14 +375,21 @@
         ? JSON.parse(JSON.stringify(suppliedPlan))
         : planHasManualEdits ? JSON.parse(JSON.stringify(plan)) : null;
       try {
-        const response = await fetch("/api/plan", {
+        const response = await fetch("api/plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...input, previousPlan })
         });
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || `Planning service returned HTTP ${response.status}.`);
-        result = body;
+        if (response.status === 404) {
+          result = {
+            mode: "local",
+            message: "The AI backend is unavailable on this static site. Showing an event-specific starter plan instead."
+          };
+        } else {
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.error || `Planning service returned HTTP ${response.status}.`);
+          result = body;
+        }
       } catch (error) {
         if (!(error instanceof TypeError)) throw error;
         result = { mode: "local", message: "Local AI service is unavailable. Showing an event-specific starter plan instead." };
@@ -434,7 +441,9 @@
           } else {
             document.getElementById("review-state").classList.remove("done");
             document.getElementById("review-label").textContent = "Manual edits";
-            document.getElementById("result-review-chip").textContent = "Manual edits · AI not configured";
+            document.getElementById("result-review-chip").textContent = result.message?.includes("static site")
+              ? "Manual edits · static demo"
+              : "Manual edits · AI not configured";
           }
         } else {
           plan = createPlan(input);
@@ -460,7 +469,9 @@
           if (!previousPlan) {
             document.getElementById("review-state").classList.add("done");
             document.getElementById("review-label").textContent = "Starter checked";
-            document.getElementById("result-review-chip").textContent = "Starter plan · AI not configured";
+            document.getElementById("result-review-chip").textContent = result.message?.includes("static site")
+              ? "Starter plan · static demo"
+              : "Starter plan · AI not configured";
             document.getElementById("workflow-message").textContent = result.message;
           }
         }
@@ -991,12 +1002,24 @@
     localStorage.setItem("gatherwell-theme", theme);
   });
 
-  fetch("/api/status")
-    .then((response) => {
+  fetch("api/status")
+    .then(async (response) => {
+      if (response.status === 404) {
+        await response.body?.cancel();
+        return { available: false };
+      }
       if (!response.ok) throw new Error(`AI status endpoint returned HTTP ${response.status}.`);
       return response.json();
     })
     .then((status) => {
+      if (status.available === false) {
+        modelStatus.textContent = "Static demo · AI unavailable";
+        modelStatus.title = "GitHub Pages hosts static files only. Run the Node service locally to enable AI agents and MCP.";
+        document.getElementById("intro-copy").textContent = "Create and edit an event-specific starter plan here. The three AI agents require the Node service, which GitHub Pages does not run.";
+        document.getElementById("agents-description").textContent = "GitHub Pages hosts this interface as a static demo. Run the Node service locally to connect Mastermind, Workhorse, and Devil’s Advocate.";
+        document.getElementById("privacy-note-text").textContent = "Starter plans are created in your browser; no AI request is sent from this static demo.";
+        return;
+      }
       modelStatus.textContent = status.configured
         ? `AI: ${status.provider} · ${status.model}`
         : "AI not configured · starter plans available";
@@ -1005,8 +1028,8 @@
         : "Set AI_PROVIDER, AI_MODEL, and the required key in .env to enable the AI agents.";
     })
     .catch(() => {
-      modelStatus.textContent = "Start the Node service for MCP + AI";
-      modelStatus.title = "Run npm start from the project folder to start the local app and MCP server.";
+      modelStatus.textContent = "AI backend unavailable · starter plans available";
+      modelStatus.title = "Run npm start locally to enable the AI agents and MCP server.";
     });
 
   plan = createPlan(readInputs());

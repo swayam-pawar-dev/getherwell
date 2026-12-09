@@ -156,3 +156,5 @@ All three tools use the provider configured in `.env`. The server binds to loopb
 ## Hosting
 
 The server intentionally binds to `127.0.0.1` and is ready for local use. Remote hosting is not enabled by default: it needs an explicit network binding, HTTPS, authentication, and an app-level trusted-origin policy designed for the deployment. The current loopback-origin check will reject remote browser origins; do not work around it by exposing the unauthenticated MCP endpoint. Never put an API key in frontend code.
+
+GitHub Pages can host the static frontend, and its repository-subpath URLs are supported by relative asset and API paths. On Pages, the starter planner and its manual editing, import, and export features work, but AI generation and MCP are unavailable because Pages does not run the Node.js server. The app detects the missing API and labels the static demo accordingly; running the Node server locally enables the AI workflow. A live AI deployment needs a separately secured backend and an intentional frontend-to-backend integration.

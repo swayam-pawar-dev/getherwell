@@ -149,8 +149,8 @@ test("AI workflow revises drafts and exposes all three MCP tools", async (t) => 
   assert.match(contentSecurityPolicy, /script-src 'self';/);
   assert.doesNotMatch(contentSecurityPolicy, /script-src[^;]*unsafe-inline/);
   const homeHtml = await homeResponse.text();
-  assert.match(homeHtml, /<link rel="stylesheet" href="\/styles\.css">/);
-  assert.match(homeHtml, /<script src="\/app\.js" defer><\/script>/);
+  assert.match(homeHtml, /<link rel="stylesheet" href="styles\.css">/);
+  assert.match(homeHtml, /<script src="app\.js" defer><\/script>/);
 
   for (const [pathname, contentType] of [
     ["/app.js", "text/javascript; charset=utf-8"],
@@ -159,6 +159,11 @@ test("AI workflow revises drafts and exposes all three MCP tools", async (t) => 
     const response = await fetch(`${baseUrl}${pathname}`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), contentType);
+    const assetContent = await response.text();
+    if (pathname === "/app.js") {
+      assert.match(assetContent, /fetch\("api\/status"\)/);
+      assert.match(assetContent, /fetch\("api\/plan"/);
+    }
     const etag = response.headers.get("etag");
     assert.ok(etag, `${pathname} should provide a validator for browser caching`);
 

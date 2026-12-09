@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f7f2">
   <meta name="description" content="Plan a practical event with a schedule, budget, and checklist reviewed by three collaborating agents.">
   <title>Gatherwell — event planning, thoughtfully done</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
@@ -41,7 +41,7 @@
         Your event, thoughtfully planned
       </p>
       <h1 id="page-title">A little planning goes<br> a long way.</h1>
-      <p class="intro-copy">Tell us what you’re bringing people together for. Three planning agents will shape a schedule, make the budget add up, and check the details.</p>
+      <p class="intro-copy" id="intro-copy">Tell us what you’re bringing people together for. Three planning agents will shape a schedule, make the budget add up, and check the details.</p>
     </section>
 
     <section class="planner-grid" aria-label="Event planner">
@@ -100,7 +100,7 @@
         <p class="form-error" id="form-error" role="alert"></p>
         <p class="privacy-note">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 10V7a6 6 0 1 1 12 0v3m-12 0h12v10H6V10Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          AI planning sends your brief to the configured model endpoint.
+          <span id="privacy-note-text">AI planning sends your brief to the configured model endpoint.</span>
         </p>
       </form>
 
@@ -109,7 +109,7 @@
           <h2 id="agents-title">Meet your planning team</h2>
           <span class="review-state done" id="review-state"><span class="review-dot"></span><span id="review-label">Plan reviewed</span></span>
         </div>
-        <p class="agents-description">Mastermind, Workhorse, and Devil’s Advocate collaborate through the local AI service. Configure a model in <code>.env</code>.</p>
+        <p class="agents-description" id="agents-description">Mastermind, Workhorse, and Devil’s Advocate collaborate through the local AI service. Configure a model in <code>.env</code>.</p>
         <div class="agent-list" aria-live="polite">
           <article class="agent-card completed" id="agent-mastermind">
             <span class="agent-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h6v5H4zM14 13h6v5h-6zM7 11v3a2 2 0 0 0 2 2h5m-2-9h2a2 2 0 0 1 2 2v2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -233,6 +233,6 @@
     </section>
   </main>
 
-  <script src="/app.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
