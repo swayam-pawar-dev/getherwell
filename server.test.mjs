@@ -150,7 +150,7 @@ test("AI workflow revises drafts and exposes all three MCP tools", async (t) => 
   assert.doesNotMatch(contentSecurityPolicy, /script-src[^;]*unsafe-inline/);
   const homeHtml = await homeResponse.text();
   assert.match(homeHtml, /<link rel="stylesheet" href="styles\.css">/);
-  assert.match(homeHtml, /<script src="app\.js" defer><\/script>/);
+  assert.match(homeHtml, /<script src="app\.js\?v=\d+" defer><\/script>/);
 
   for (const [pathname, contentType] of [
     ["/app.js", "text/javascript; charset=utf-8"],
