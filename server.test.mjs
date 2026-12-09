@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { once } from "node:events";
 import test from "node:test";
 
@@ -107,6 +107,33 @@ test("AI workflow revises drafts and exposes all three MCP tools", async (t) => 
   assert.equal(providerStatus.configured, true);
   assert.equal(JSON.stringify(providerStatus).includes("test-only-key"), false);
 
+  const homeResponse = await fetch(baseUrl);
+  assert.equal(homeResponse.status, 200);
+  assert.equal(homeResponse.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(homeResponse.headers.get("x-content-type-options"), "nosniff");
+  assert.match(homeResponse.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+
+  for (const pathname of ["/.env", "/server.mjs", "/package.json", "/README.md"]) {
+    const response = await fetch(`${baseUrl}${pathname}`);
+    assert.equal(response.status, 404, `${pathname} must not be served publicly`);
+  }
+  const remoteHostStatus = await new Promise((resolve, reject) => {
+    const request = httpRequest(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: {
+        Host: "untrusted.example",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream"
+      }
+    }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    request.on("error", reject);
+    request.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+  });
+  assert.equal(remoteHostStatus, 403);
+
   const planResponse = await fetch(`${baseUrl}/api/plan`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -123,7 +150,7 @@ test("AI workflow revises drafts and exposes all three MCP tools", async (t) => 
         budget: 30000,
         guests: 40,
         contextPrompt: "Keep accessibility details.",
-        schedule: [{ time: "10:00 AM", title: "Opening", detail: "Welcome guests.", notes: "Step-free access", }],
+        schedule: [{ time: "10:00 AM", title: "Opening", detail: "Welcome guests.", notes: "Step-free access" }],
         allocations: [{ name: "Venue", amount: 30000, notes: "Accessible entrance" }],
         checklist: [{ text: "Confirm access", notes: "Call venue", done: true }]
       }

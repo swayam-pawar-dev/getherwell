@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { createServer } from "node:http";
 import { stat } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadEnv } from "dotenv";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -78,6 +78,7 @@ function parseJsonContent(content) {
 
 async function askModel(systemPrompt, input) {
   const config = assertModelConfigured();
+  const timeoutMs = config.provider === "ollama" ? 180_000 : 90_000;
   const headers = { "Content-Type": "application/json" };
   if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
 
@@ -86,7 +87,7 @@ async function askModel(systemPrompt, input) {
     response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: "POST",
       headers,
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         model: config.model,
         temperature: 0.4,
@@ -354,18 +355,22 @@ function sendJson(res, status, value) {
 }
 
 function requestIsFromLocalHost(req) {
-  const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  const rawHost = (req.headers.host || "").toLowerCase();
+  const host = rawHost.startsWith("[")
+    ? rawHost.slice(0, rawHost.indexOf("]") + 1)
+    : rawHost.split(":")[0];
+  const address = (req.socket.remoteAddress || "").toLowerCase();
+  const localAddress = address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+  return localAddress && (host === "localhost" || host === "127.0.0.1" || host === "[::1]");
 }
 
 async function serveStatic(pathname, res) {
-  const relativePath = pathname === "/" ? "index.html" : decodeURIComponent(pathname.slice(1));
-  const filePath = normalize(join(root, relativePath));
-  if (!filePath.startsWith(root)) {
-    sendJson(res, 403, { error: "Forbidden." });
+  if (pathname !== "/" && pathname !== "/index.html") {
+    sendJson(res, 404, { error: "Not found." });
     return;
   }
 
+  const filePath = join(root, "index.html");
   let fileInfo;
   try {
     fileInfo = await stat(filePath);
@@ -378,9 +383,8 @@ async function serveStatic(pathname, res) {
     return;
   }
 
-  const type = extname(filePath) === ".html" ? "text/html; charset=utf-8" : "application/octet-stream";
   res.writeHead(200, {
-    "Content-Type": type,
+    "Content-Type": "text/html; charset=utf-8",
     "Content-Length": fileInfo.size,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"

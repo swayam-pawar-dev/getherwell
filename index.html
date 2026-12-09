@@ -1236,19 +1236,34 @@
         tasks[tasks.length - 1]?.focus();
       });
 
-      const setActiveTab = (tabId) => {
-        const selectedTab = document.getElementById(tabId);
-        document.querySelectorAll(".tab-button").forEach((button) => {
+      const tabButtons = [...document.querySelectorAll(".tab-button")];
+      const setActiveTab = (tabId, moveFocus = false) => {
+        const selectedTab = tabButtons.find((button) => button.id === tabId);
+        if (!selectedTab) return;
+        tabButtons.forEach((button) => {
           button.setAttribute("aria-selected", String(button === selectedTab));
+          button.tabIndex = button === selectedTab ? 0 : -1;
         });
         document.querySelectorAll(".tab-panel").forEach((panel) => {
           panel.hidden = panel.id !== selectedTab.getAttribute("aria-controls");
         });
+        if (moveFocus) selectedTab.focus();
       };
 
-      document.querySelectorAll(".tab-button").forEach((tab) => {
+      tabButtons.forEach((tab, index) => {
         tab.addEventListener("click", () => setActiveTab(tab.id));
+        tab.addEventListener("keydown", (event) => {
+          let nextIndex = index;
+          if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
+          else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+          else if (event.key === "Home") nextIndex = 0;
+          else if (event.key === "End") nextIndex = tabButtons.length - 1;
+          else return;
+          event.preventDefault();
+          setActiveTab(tabButtons[nextIndex].id, true);
+        });
       });
+      setActiveTab("tab-schedule");
 
       const normalizeImportedPlan = (source) => {
         if (!source || typeof source !== "object" || Array.isArray(source)) {
