@@ -379,7 +379,7 @@
         if (staticHost) {
           result = {
             mode: "local",
-            message: "The AI backend is unavailable on this static site. Showing an event-specific starter plan instead."
+            message: "The AI planning service is not connected. Your event draft is ready to edit."
           };
         } else {
           const response = await fetch("api/plan", {
@@ -394,7 +394,7 @@
             staticHost = true;
             result = {
               mode: "local",
-              message: "The AI backend is unavailable on this static site. Showing an event-specific starter plan instead."
+              message: "The AI planning service is not connected. Your event draft is ready to edit."
             };
           } else {
             const body = await response.json();
@@ -447,14 +447,14 @@
           if (isRefinement) {
             document.getElementById("review-state").classList.toggle("done", Boolean(plan.reviewed));
             document.getElementById("review-label").textContent = plan.reviewed ? "Plan unchanged" : "Not updated";
-            document.getElementById("result-review-chip").textContent = result.message?.toLowerCase().includes("unavailable")
+            document.getElementById("result-review-chip").textContent = staticHost || result.message?.toLowerCase().includes("unavailable")
               ? "Existing plan unchanged · AI unavailable"
               : "Existing plan unchanged · AI not configured";
           } else {
             document.getElementById("review-state").classList.remove("done");
             document.getElementById("review-label").textContent = "Manual edits";
-            document.getElementById("result-review-chip").textContent = result.message?.includes("static site")
-              ? "Manual edits · static demo"
+            document.getElementById("result-review-chip").textContent = staticHost
+              ? "Manual edits · AI review pending"
               : "Manual edits · AI not configured";
           }
         } else {
@@ -466,7 +466,7 @@
           setAgentState("mastermind", priorReview ? "completed" : "waiting", "Previous plan retained");
           setAgentState("workhorse", priorReview ? "completed" : "waiting", "Previous plan retained");
           setAgentState("advocate", priorReview ? "completed" : "waiting", "Previous review retained");
-          document.getElementById("workflow-message").textContent = result.message?.toLowerCase().includes("unavailable")
+          document.getElementById("workflow-message").textContent = staticHost || result.message?.toLowerCase().includes("unavailable")
             ? "The AI service is unavailable, so the existing plan was left unchanged. Check the service and try again."
             : "AI is not configured, so the existing plan was left unchanged. Configure a model to apply the requested updates.";
         } else {
@@ -481,15 +481,34 @@
           if (!previousPlan) {
             document.getElementById("review-state").classList.add("done");
             document.getElementById("review-label").textContent = "Starter checked";
-            document.getElementById("result-review-chip").textContent = result.message?.includes("static site")
-              ? "Starter plan · static demo"
+            document.getElementById("result-review-chip").textContent = staticHost
+              ? "Draft · AI review unavailable"
               : "Starter plan · AI not configured";
             document.getElementById("workflow-message").textContent = result.message;
           }
         }
       }
 
+      if (staticHost) {
+        plan.reviewed = false;
+        plan.isStarter = false;
+        plan.risk = "This draft has not been reviewed by the AI agents.";
+      }
       renderPlan();
+      if (staticHost) {
+        setAgentState("mastermind", "waiting");
+        setAgentState("workhorse", "waiting");
+        setAgentState("advocate", "waiting");
+        document.getElementById("review-state").classList.remove("done");
+        document.getElementById("review-label").textContent = "AI review unavailable";
+        document.getElementById("result-review-chip").textContent = isRefinement && previousPlan
+          ? "Existing plan unchanged · AI unavailable"
+          : "Draft · AI review unavailable";
+        document.getElementById("workflow-message").textContent = isRefinement && previousPlan
+          ? "The existing plan is unchanged. Connect the AI planning service to request revisions."
+          : "Your draft is ready to edit. Connect the AI planning service to generate and review it.";
+        document.getElementById("risk-message").textContent = plan.risk;
+      }
       if (result.mode === "ai") planHasManualEdits = false;
     } catch (error) {
       errorMessage.textContent = `We couldn’t complete the plan: ${error.message}`;
@@ -1026,11 +1045,17 @@
     })
     .then((status) => {
       if (status.available === false) {
-        modelStatus.textContent = "Static demo · AI unavailable";
-        modelStatus.title = "GitHub Pages hosts static files only. Run the Node service locally to enable AI agents and MCP.";
-        document.getElementById("intro-copy").textContent = "Create and edit an event-specific starter plan here. The three AI agents require the Node service, which GitHub Pages does not run.";
-        document.getElementById("agents-description").textContent = "GitHub Pages hosts this interface as a static demo. Run the Node service locally to connect Mastermind, Workhorse, and Devil’s Advocate.";
-        document.getElementById("privacy-note-text").textContent = "Starter plans are created in your browser; no AI request is sent from this static demo.";
+        modelStatus.textContent = "AI service not connected";
+        modelStatus.title = "Connect the Node service to generate and review plans with the AI agents.";
+        document.getElementById("intro-copy").textContent = "Plan your event with an editable schedule, budget, and checklist. Connect the AI planning service to generate and review plans with all three agents.";
+        document.getElementById("agents-description").textContent = "Connect the AI planning service to have Mastermind, Workhorse, and Devil’s Advocate generate and review your event plan.";
+        document.querySelector(".privacy-note").remove();
+        plan.isStarter = false;
+        plan.risk = "This draft has not been reviewed by the AI agents.";
+        document.getElementById("review-label").textContent = "AI review pending";
+        document.getElementById("result-review-chip").textContent = "Draft · AI review pending";
+        document.getElementById("workflow-message").textContent = "Your event draft is ready to edit. Connect the AI planning service to generate and review it.";
+        document.getElementById("risk-message").textContent = plan.risk;
         return;
       }
       modelStatus.textContent = status.configured
