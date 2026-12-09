@@ -8,6 +8,19 @@ See [PROMPT.md](./PROMPT.md) for the coding prompts used to build and refine thi
 
 The project focuses on **event planning**: college fests, workshops, birthday parties, community meetups, and weddings. Planning these events involves coordinating a timeline, allocating a fixed budget, and tracking many small tasks, so a schedule, budget planner, and checklist are useful together.
 
+## Features
+
+- **Event brief:** Choose an event type and enter its date, budget in INR, guest count, and optional planning notes.
+- **Three-agent plan:** Mastermind creates planning steps and risk checks; Workhorse drafts the schedule, budget, and checklist; Devil’s Advocate reviews risks, timing, and arithmetic. The reviewer can send feedback back for up to two revisions.
+- **Editable schedule:** Change each point’s time, title, details, and notes; add or remove points. Notes can hold vendor, contact, or setup information.
+- **Interactive budget planner:** Rename categories, edit whole-number allocations, add or remove categories, and attach notes such as caterer details or quotes. A summary displays allocated, remaining, or over-budget amounts.
+- **Actionable checklist:** Edit, add, remove, and check off tasks; notes can store contacts or due dates, and a progress indicator tracks completion.
+- **In-place AI refinement:** Request changes without reloading. The existing plan—including notes and completed checklist items—is supplied as context, and the revised plan is reviewed again. If AI is unavailable, the current plan remains unchanged.
+- **Text import and export:** Download a plan as `.txt`, then import a Gatherwell-formatted plan to restore its sections and notes. Imports are validated and marked unreviewed. Arbitrary unstructured prose is not automatically converted into a plan.
+- **Light and dark themes:** Toggle the theme; the preference is saved in the browser.
+- **Provider choice and MCP tools:** Use a supported hosted OpenAI-compatible provider or local Ollama. The local MCP endpoint exposes the three agent roles as separate tools.
+- **Starter plan:** When no model is configured, the app provides an event-specific draft and labels it as a starter rather than an AI-reviewed plan.
+
 ## Approach and logic
 
 Gatherwell uses a three-agent workflow rather than treating one model response as a finished plan:
@@ -28,6 +41,45 @@ The server validates model output before returning it. AI-reviewed schedule poin
 - Without a configured model, Gatherwell shows a clearly labeled event-specific starter draft; it does not present that draft as AI-generated or reviewed.
 - Plans can be imported from and exported to `.txt` files. The app does not save plans to a server; export a plan if you need to keep it beyond the current page session.
 - The local MCP endpoint exposes the same three roles as tools for MCP-compatible clients.
+
+## Quality and judging criteria
+
+### Code Quality
+
+- The frontend markup, styles, and behavior are separated into `index.html`, `styles.css`, and `app.js`; server-side planning validation is isolated in `planning-validation.mjs`.
+- Agent orchestration and HTTP/MCP handling follow distinct functions, while shared normalization and arithmetic checks are reused by the API and MCP tools.
+- Input, model output, and imported plans have explicit shape, size, and range checks. The codebase uses native Node.js/browser APIs rather than adding a frontend framework or build pipeline.
+
+### Security
+
+- The server binds to loopback and checks the local peer, Host, and (when present) Origin for API and MCP requests. The MCP endpoint is not intended for public exposure.
+- Provider keys stay in the server’s `.env`; `.env` is ignored by Git and is never served as a static asset. Static serving uses an explicit allowlist, and the page sets a Content Security Policy and `nosniff` headers.
+- Incoming request bodies are capped at 1 MB, and provider responses are streamed with a 1 MB limit to constrain memory use. User input and plan data are validated before use; model output is checked before it is returned.
+- These protections are designed for local use, not as a substitute for production authentication, HTTPS, and deployment-specific origin and network controls.
+
+### Efficiency
+
+- The browser app has no framework runtime or asset build step. Static assets use ETag revalidation, so unchanged files can receive `304 Not Modified`; `HEAD` requests avoid opening a file stream.
+- Request and provider-response sizes are bounded, plan sections have item limits, and AI revision attempts are capped. Only one AI workflow runs at a time, preventing uncontrolled concurrent model work; concurrent requests receive a retryable busy response.
+- Model inference time and cost still depend on the selected provider and model; the project does not claim a benchmarked latency improvement.
+
+### Testing
+
+- `npm test` runs validation unit tests and an integration test against a local mock model endpoint; no live API key or Ollama instance is needed.
+- The suite exercises agent revision and MCP flows, invalid input and unsafe allocations, schedule-overlap correction, concurrent workflow handling, oversized provider responses, static asset caching, and local-origin protections.
+- `npm run check` syntax-checks the server, frontend script, and validation module.
+
+### Accessibility
+
+- Form fields and dynamic editor controls have labels or accessible names; semantic landmarks and status/alert regions expose page structure and updates.
+- Plan sections use tab semantics with arrow-key, Home, and End navigation. Checklist progress exposes a labeled progress-bar role and its current value.
+- Responsive layouts support narrower screens, and reduced-motion preferences are respected. These features improve access but are not a claim of formal WCAG certification.
+
+### Problem Statement Alignment
+
+- The app collects the problem’s core inputs: event type, date, total budget, and guest count.
+- It produces the required schedule, budget split, and checklist through the named Mastermind, Workhorse, and Devil’s Advocate roles.
+- The reviewer checks budget arithmetic and same-day schedule overlaps; issues can be sent back to Workhorse for correction. Users can also inspect and manually edit the resulting plan, making the output practical to adapt.
 
 ## Assumptions and limitations
 
